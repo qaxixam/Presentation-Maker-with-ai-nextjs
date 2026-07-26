@@ -4,6 +4,7 @@ import clientPromise from "./mongodb";
 
 export const auth = betterAuth({
     database: mongodbAdapter(await clientPromise.then(c => c.db())),
+     secret: process.env.BETTER_AUTH_SECRET || "dev-secret-32-characters-long!!",
     baseURL: process.env.BETTER_AUTH_URL || process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000",
     trustedOrigins: [
         "http://localhost:3000",
