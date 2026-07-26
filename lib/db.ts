@@ -1,25 +1,13 @@
+// lib/db.ts - Simple & Reliable
 import mongoose from 'mongoose';
 
 const MONGODB_URI = process.env.MONGODB_URI!;
 
 if (!MONGODB_URI) {
-  throw new Error('Please define the MONGODB_URI environment variable inside .env');
+  throw new Error('MONGODB_URI is required');
 }
 
-/**
- * Global is used here to maintain a cached connection across hot reloads
- * in development. This prevents connections growing exponentially
- * during API Route usage.
- */
-interface GlobalMongoose {
-  conn: typeof mongoose | null;
-  promise: Promise<typeof mongoose> | null;
-}
-
-declare global {
-  var mongoose: GlobalMongoose | undefined;
-}
-
+// Cache the connection
 let cached = global.mongoose;
 
 if (!cached) {
@@ -27,28 +15,29 @@ if (!cached) {
 }
 
 async function dbConnect() {
-  if (cached!.conn) {
-    return cached!.conn;
+  // Return existing connection
+  if (cached.conn) {
+    return cached.conn;
   }
 
-  if (!cached!.promise) {
-    const opts = {
+  // Create new connection if none exists
+  if (!cached.promise) {
+    cached.promise = mongoose.connect(MONGODB_URI, {
       bufferCommands: false,
-    };
-
-    cached!.promise = mongoose.connect(MONGODB_URI, opts).then((mongoose) => {
-      return mongoose;
-    });
+      maxPoolSize: 10,
+      serverSelectionTimeoutMS: 5000,
+      socketTimeoutMS: 45000,
+    }).then(() => mongoose);
   }
 
   try {
-    cached!.conn = await cached!.promise;
-  } catch (e) {
-    cached!.promise = null;
-    throw e;
+    cached.conn = await cached.promise;
+  } catch (error) {
+    cached.promise = null;
+    throw error;
   }
 
-  return cached!.conn;
+  return cached.conn;
 }
 
 export default dbConnect;
