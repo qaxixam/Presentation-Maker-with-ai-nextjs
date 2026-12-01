@@ -51,6 +51,14 @@ export const generatePresentation = inngest.createFunction(
     id: 'generate-presentation',
     triggers: [{ event: 'presentation/generate' }],
     retries: 2,
+    // Saare retries ke baad bhi fail ho to presentation ko FAILED mark karo
+    // taake UI hamesha "Generating..." mein atka na rahe.
+    onFailure: async ({ event }) => {
+      const presentationId = event.data.event?.data?.presentationId as string | undefined
+      if (!presentationId) return
+      await dbConnect()
+      await Presentation.findByIdAndUpdate(presentationId, { status: 'FAILED' })
+    },
   },
   async ({ event, step }) => {
     const { presentationId } = event.data as { presentationId: string }
@@ -92,31 +100,6 @@ export const generatePresentation = inngest.createFunction(
 
       return result.output
     })
-    //     const { slides } = await step.run('generate-slides-content', async () => {
-    //   // 🟢 We use hardcoded mock data to completely bypass the Gemini API Quota wall
-    //   return {
-    //     slides: [
-    //       {
-    //         title: `Welcome to ${presentation.prompt || "Your Presentation"}`,
-    //         content: "This presentation was generated automatically using local system environments.",
-    //         notes: "Introduce the main theme of the presentation and welcome the target audience.",
-    //         imagePrompt: "A sleek modern office workspace with minimalist furniture and vibrant ambient lighting"
-    //       },
-    //       {
-    //         title: "Core Objectives and Strategy",
-    //         content: "Maximize operational workflows while minimizing production and development overhead bottlenecks.",
-    //         notes: "Elaborate heavily on execution timelines and project requirements.",
-    //         imagePrompt: "Abstract interconnected digital gears glowing on a dark minimalist background"
-    //       },
-    //       {
-    //         title: "Future Milestones and Next Steps",
-    //         content: "Iterate on functional features based on rapid user testing, interface redesigns, and continuous feedback loop patterns.",
-    //         notes: "Summarise the action plan and prompt user questions.",
-    //         imagePrompt: "A clean upward trending financial bar chart under bright corporate illumination"
-    //       }
-    //     ]
-    //   }
-    // })
 
 
     await step.run('delete-old-slides', async () => {
